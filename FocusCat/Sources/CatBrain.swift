@@ -94,6 +94,7 @@ final class CatBrain {
     private var clickReactionIndex: Int = 0
 
     private var isChasingCursor: Bool = false
+    private var stayAsleepUntilTask: Bool = false
 
     private let gravity: CGFloat = -1250.0
 
@@ -109,6 +110,7 @@ final class CatBrain {
     // MARK: - Public Commands
 
     func summonToCursor() {
+        stayAsleepUntilTask = false
         let cursor = NSEvent.mouseLocation
         let screen = ScreenEnvironment.shared.screen(containing: cursor)
         let bounds = ScreenEnvironment.shared.walkableBounds(for: screen, petSize: petSize)
@@ -120,7 +122,8 @@ final class CatBrain {
         enterState(.run, duration: 6.0)
     }
 
-    func goSleepOnDock() {
+    func goSleepOnDock(stayUntilTask: Bool = true) {
+        stayAsleepUntilTask = stayUntilTask
         let screen = ScreenEnvironment.shared.screen(containing: position)
         let spot = ScreenEnvironment.shared.preferredDockSleepSpot(for: screen, petSize: petSize)
         pendingSleepWalk = true
@@ -128,13 +131,14 @@ final class CatBrain {
         if hypot(spot.x - position.x, spot.y - position.y) < 18 {
             position = spot
             groundY = spot.y
-            enterState(.sleep, duration: Double.random(in: 14...24))
+            enterState(.sleep, duration: stayUntilTask ? .infinity : Double.random(in: 14...24))
         } else {
             enterState(.walk, duration: 10.0)
         }
     }
 
     func triggerStretch() {
+        stayAsleepUntilTask = false
         velocity = .zero
         targetPoint = nil
         pendingSleepWalk = false
@@ -142,6 +146,7 @@ final class CatBrain {
     }
 
     func triggerPlay() {
+        stayAsleepUntilTask = false
         velocity = .zero
         targetPoint = nil
         pendingSleepWalk = false
@@ -152,6 +157,7 @@ final class CatBrain {
 
     func triggerJump(vx: CGFloat = 0, vy: CGFloat = 460) {
         if case .jump = state { return }
+        stayAsleepUntilTask = false
         targetPoint = nil
         pendingSleepWalk = false
         velocity = CGPoint(x: vx, y: vy)
@@ -161,6 +167,7 @@ final class CatBrain {
     }
 
     func handleClick(isDoubleClick: Bool) {
+        stayAsleepUntilTask = false
         pendingSleepWalk = false
         targetPoint = nil
 
@@ -200,6 +207,7 @@ final class CatBrain {
     }
 
     func beginDrag() {
+        stayAsleepUntilTask = false
         targetPoint = nil
         pendingSleepWalk = false
         velocity = .zero
@@ -228,7 +236,7 @@ final class CatBrain {
     }
 
     func handleMouseMovedOverCat(localPoint: NSPoint) {
-        guard petCooldown <= 0, state != .dragged else { return }
+        guard petCooldown <= 0, state != .dragged, !stayAsleepUntilTask else { return }
         if let prevX = lastPetCursorX {
             let delta = abs(localPoint.x - prevX)
             if delta > 2 && delta < 35 {
@@ -370,8 +378,8 @@ final class CatBrain {
                 sleepParticleTimer = 0
                 delegate?.catDidEmitParticle(.sleepZ, at: NSPoint(x: facingRight ? 16 : -16, y: petSize * 0.48))
             }
-            // Gently wake up after nap
-            if stateTimer >= stateDuration {
+            // Gently wake up after nap unless user requested indefinite sleep
+            if !stayAsleepUntilTask && stateTimer >= stateDuration {
                 enterState(.stretch, duration: 2.2)
             }
             return
@@ -437,7 +445,7 @@ final class CatBrain {
                 if pendingSleepWalk {
                     pendingSleepWalk = false
                     groundY = floorY
-                    enterState(.sleep, duration: Double.random(in: 14...25))
+                    enterState(.sleep, duration: stayAsleepUntilTask ? .infinity : Double.random(in: 14...24))
                 } else if state == .run && wasChasing {
                     chaseCooldown = (chaseMode == .always) ? 0.15 : 1.4
                     let cursorDist = hypot(lastCursorPos.x - position.x, lastCursorPos.y - position.y)
@@ -519,7 +527,7 @@ final class CatBrain {
             enterState(.walk, duration: 8.0)
         } else if roll < 48 {
             // Head to the Dock/taskbar and curl up to sleep!
-            goSleepOnDock()
+            goSleepOnDock(stayUntilTask: false)
         } else if roll < 62 {
             // Groom paws
             enterState(.groom, duration: 2.6)

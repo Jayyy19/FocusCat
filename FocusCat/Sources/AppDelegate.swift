@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CatBrainDelegate {
     private var lastTickDate = Date()
 
     private var isGhostMode = false
+    private var isCatVisible = true
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -147,6 +148,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CatBrainDelegate {
         let titleItem = NSMenuItem(title: "FocusCat", action: nil, keyEquivalent: "")
         titleItem.isEnabled = false
         menu.addItem(titleItem)
+
+        let showCatItem = makeItem("Show Cat", action: #selector(actionToggleShowCat))
+        showCatItem.state = isCatVisible ? .on : .off
+        menu.addItem(showCatItem)
         menu.addItem(.separator())
 
         // Quick Actions
@@ -254,6 +259,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CatBrainDelegate {
     @objc private func actionSelectSize(_ sender: NSMenuItem) {
         if let size = sender.representedObject as? CGFloat {
             brain.petSize = size
+        }
+        refreshMenu()
+    }
+
+    @objc private func actionToggleShowCat() {
+        isCatVisible.toggle()
+        if isCatVisible {
+            brain.isPaused = false
+            panel.orderFrontRegardless()
+        } else {
+            brain.isPaused = true
+            panel.orderOut(nil)
         }
         refreshMenu()
     }
